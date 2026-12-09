@@ -4,6 +4,8 @@ import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRecruitment } from "@/lib/recruitmentStore";
 import { RecruitmentDetailData, RecruitmentStageEvent, RECRUITMENT_STAGES, RECRUITMENT_STAGE_LABELS, recruitmentSegmentLabel } from "@/lib/recruitment";
+import { RECRUITMENT_OUTREACH_SUBJECT, buildRecruitmentOutreachEmail } from "@/lib/recruitmentOutreachEmail";
+import { OutreachSections } from "../OutreachSections";
 import { RecruitmentQuery, recruitmentIndexHref } from "@/lib/recruitmentQuery";
 
 export function RecruitmentDetail({ candidate, query }: { candidate: RecruitmentDetailData; query: RecruitmentQuery }) {
@@ -104,6 +106,8 @@ export function RecruitmentDetail({ candidate, query }: { candidate: Recruitment
           {current.stage_updated_at && <p className="mt-3 text-xs text-ink-faint">Última mudança: {formatDateTime(current.stage_updated_at)}</p>}
         </section>
       </div>
+
+      <OutreachSections outreach={candidate.outreach} subject={RECRUITMENT_OUTREACH_SUBJECT} text={buildRecruitmentOutreachEmail({ fullName: candidate.full_name, paragraph: candidate.outreach?.personalized_paragraph })} />
 
       <section className="rounded-card border border-line bg-surface-raised p-4 text-sm text-ink-muted md:col-span-2">
         <h2 className="mb-3 text-sm font-semibold text-ink">Sinais e cautelas</h2>

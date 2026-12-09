@@ -1,3 +1,4 @@
+import { Outreach } from "./outreach";
 export const RECRUITMENT_STAGES = [
   "new", "contacted", "follow_up", "in_conversation", "meeting_scheduled",
   "meeting_done", "deciding", "joined", "not_now", "not_interested", "opted_out",
@@ -78,6 +79,7 @@ export interface RecruitmentEvidence {
 }
 
 export interface RecruitmentDetailData extends RecruitmentListItem {
+  outreach?: Outreach;
   rationale: string | null;
   rejection_reason: string | null;
   research_date: string | null;
