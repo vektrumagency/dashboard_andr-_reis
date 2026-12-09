@@ -1,5 +1,6 @@
 import { cache } from "react";
 import { ObjectId } from "mongodb";
+import { RawOutreach, normalizeOutreach } from "./outreach";
 import { getRecruitmentDb } from "./mongodb";
 import { RecruitmentDetailData, RecruitmentListItem, RecruitmentStage, RecruitmentStageEvent, isRecruitmentStage } from "./recruitment";
 
@@ -35,6 +36,7 @@ type RawCandidate = {
   source_urls?: string[];
   stage_history?: Array<{ stage: RecruitmentStage; changed_at: Date; note?: string; recontact_at?: Date }>;
   candidate?: RecruitmentDetailData["candidate"];
+  outreach?: RawOutreach;
 };
 
 function iso(date?: Date | null): string | null {
@@ -83,6 +85,7 @@ function normalizeDetail(raw: RawCandidate): RecruitmentDetailData {
       ...(event.recontact_at ? { recontact_at: iso(event.recontact_at) } : {}),
     })),
     candidate: raw.candidate ?? {},
+    outreach: normalizeOutreach(raw.outreach),
   };
 }
 

@@ -13,14 +13,18 @@ export function outreachSubject(company: string): string {
   return `Possível colaboração — ${company}`;
 }
 
-export function buildOutreachEmail({ contactName, paragraph }: { contactName?: string | null; paragraph?: string | null }): string {
-  const name = contactName?.trim();
+export function composeOutreachEmail({ name, intro, paragraph, body }: { name?: string | null; intro: string; paragraph?: string | null; body: string }): string {
+  const trimmed = name?.trim();
   return [
-    name ? `Bom dia, ${name},` : "Bom dia,",
-    OUTREACH_INTRO,
+    trimmed ? `Bom dia, ${trimmed},` : "Bom dia,",
+    intro,
     paragraph?.trim() || null,
-    OUTREACH_BODY,
+    body,
     OUTREACH_SIGNATURE,
     OUTREACH_FOOTER,
   ].filter((part): part is string => part !== null).join("\n\n");
+}
+
+export function buildOutreachEmail({ contactName, paragraph }: { contactName?: string | null; paragraph?: string | null }): string {
+  return composeOutreachEmail({ name: contactName, intro: OUTREACH_INTRO, paragraph, body: OUTREACH_BODY });
 }
