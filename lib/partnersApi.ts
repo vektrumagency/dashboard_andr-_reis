@@ -1,16 +1,46 @@
 import { cache } from "react";
 import { ObjectId } from "mongodb";
 import { getPartnershipsDb } from "./mongodb";
-import { PartnerDetailData, PartnerListItem, PartnerStage } from "./partners";
+import { PartnerDetailData, PartnerListItem, PartnerOutreach, PartnerStage } from "./partners";
 
 const COLLECTION = "leads";
 
-type RawPartner = Omit<PartnerDetailData, "id" | "contact" | "created_at" | "updated_at"> & {
+type RawOutreach = Record<string, unknown> & { sent_at?: Date | string | null; replied_at?: Date | string | null };
+
+type RawPartner = Omit<PartnerDetailData, "id" | "contact" | "created_at" | "updated_at" | "outreach"> & {
+  outreach?: RawOutreach;
   _id: ObjectId;
   created_at: Date;
   updated_at: Date;
   candidate: PartnerDetailData["candidate"] & { contact?: PartnerListItem["contact"] };
 };
+
+function toIso(value: unknown): string | null {
+  if (!(value instanceof Date) && typeof value !== "string") return null;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date.toISOString();
+}
+
+function str(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
+function normalizeOutreach(raw?: RawOutreach): PartnerOutreach | undefined {
+  if (!raw) return undefined;
+  return {
+    status: str(raw.status),
+    sent_at: toIso(raw.sent_at),
+    thread_id: str(raw.thread_id),
+    message_id: str(raw.message_id),
+    personalized_paragraph: str(raw.personalized_paragraph),
+    replied_at: toIso(raw.replied_at),
+    reply_kind: str(raw.reply_kind),
+    reply_summary: str(raw.reply_summary),
+    reply_text: str(raw.reply_text),
+    reply_subject: str(raw.reply_subject),
+    reply_message_id: str(raw.reply_message_id),
+  };
+}
 
 function normalize(raw: RawPartner): PartnerDetailData {
   return {
@@ -25,6 +55,7 @@ function normalize(raw: RawPartner): PartnerDetailData {
     funnel_stage: raw.funnel_stage,
     contact: raw.candidate?.contact ?? {},
     rationale: raw.rationale,
+    outreach: normalizeOutreach(raw.outreach),
     candidate: {
       company: raw.candidate?.company,
       message_angle: raw.candidate?.message_angle,

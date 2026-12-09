@@ -53,7 +53,37 @@ export interface PartnerEvidence {
   label?: string;
 }
 
+export type ReplyKind = "interested" | "declined" | "opt_out" | "redirect" | "other" | "bounce";
+
+export const REPLY_KIND_LABELS: Record<ReplyKind, string> = {
+  interested: "Interessado",
+  declined: "Recusou",
+  opt_out: "Pediu remoção",
+  redirect: "Indicou outro contacto",
+  other: "Outro",
+  bounce: "E-mail devolvido",
+};
+
+export function replyKindLabel(kind?: string | null): string {
+  return (kind && REPLY_KIND_LABELS[kind as ReplyKind]) || REPLY_KIND_LABELS.other;
+}
+
+export interface PartnerOutreach {
+  status?: string | null;
+  sent_at?: string | null;
+  thread_id?: string | null;
+  message_id?: string | null;
+  personalized_paragraph?: string | null;
+  replied_at?: string | null;
+  reply_kind?: string | null;
+  reply_summary?: string | null;
+  reply_text?: string | null;
+  reply_subject?: string | null;
+  reply_message_id?: string | null;
+}
+
 export interface PartnerDetailData extends PartnerListItem {
+  outreach?: PartnerOutreach;
   website?: string | null;
   rationale?: string | null;
   created_at: string;

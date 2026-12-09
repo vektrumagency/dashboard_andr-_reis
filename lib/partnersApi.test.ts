@@ -36,6 +36,18 @@ describe("partnership database access", () => {
     expect(findOne).toHaveBeenCalledWith({ _id: new ObjectId(id), status: "qualified" });
   });
 
+  it("maps outreach fields, converting dates and dropping internal ones", async () => {
+    findOne.mockResolvedValue({
+      _id: new ObjectId(), company_name: "Empresa", segment: "mortgage_credit", status: "qualified",
+      priority: "B", score_total: 60, funnel_stage: "new", candidate: {},
+      created_at: new Date("2026-10-01T00:00:00Z"), updated_at: new Date("2026-10-07T00:00:00Z"),
+      outreach: { status: "sent", sent_at: new Date("2026-11-02T09:00:00Z"), thread_id: "t1", replied_at: "2026-11-03T10:00:00Z", reply_kind: "interested", run_id: "interno" },
+    });
+    const result = await getPartner(new ObjectId().toString());
+    expect(result?.outreach).toMatchObject({ status: "sent", sent_at: "2026-11-02T09:00:00.000Z", thread_id: "t1", replied_at: "2026-11-03T10:00:00.000Z", reply_kind: "interested" });
+    expect(result?.outreach).not.toHaveProperty("run_id");
+  });
+
   it("updates only a qualified record and its funnel timestamp", async () => {
     updateOne.mockResolvedValue({ matchedCount: 1 });
     const id = new ObjectId().toString();
