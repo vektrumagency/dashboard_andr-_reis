@@ -2,7 +2,7 @@ import { cache } from "react";
 import { ObjectId } from "mongodb";
 import { RawOutreach, normalizeOutreach } from "./outreach";
 import { getRecruitmentDb } from "./mongodb";
-import { RecruitmentDetailData, RecruitmentListItem, RecruitmentStage, RecruitmentStageEvent, isRecruitmentStage } from "./recruitment";
+import { RecruitmentDetailData, RecruitmentEnrichmentAttempt, RecruitmentListItem, RecruitmentStage, RecruitmentStageEvent, isRecruitmentStage } from "./recruitment";
 
 const COLLECTION = "candidates";
 
@@ -35,12 +35,26 @@ type RawCandidate = {
   professional_website?: string | null;
   source_urls?: string[];
   stage_history?: Array<{ stage: RecruitmentStage; changed_at: Date; note?: string; recontact_at?: Date }>;
+  enrichment_attempts?: Array<{ at?: Date; source?: string; outcome?: string; cost_usd?: number; detail?: string }>;
   candidate?: RecruitmentDetailData["candidate"];
   outreach?: RawOutreach;
 };
 
 function iso(date?: Date | null): string | null {
   return date instanceof Date ? date.toISOString() : null;
+}
+
+function normalizeAttempts(raw: RawCandidate): RecruitmentEnrichmentAttempt[] {
+  return (raw.enrichment_attempts ?? [])
+    .filter((attempt) => attempt.at instanceof Date && typeof attempt.outcome === "string")
+    .map((attempt) => ({
+      at: attempt.at!.toISOString(),
+      source: attempt.source ?? null,
+      outcome: attempt.outcome!,
+      cost_usd: typeof attempt.cost_usd === "number" ? attempt.cost_usd : null,
+      detail: attempt.detail ?? null,
+    }))
+    .sort((a, b) => a.at.localeCompare(b.at));
 }
 
 function normalizeList(raw: RawCandidate): RecruitmentListItem {
@@ -60,6 +74,7 @@ function normalizeList(raw: RawCandidate): RecruitmentListItem {
     missing_fields: raw.missing_fields ?? [],
     email_origin: raw.email_origin ?? null,
     funnel_stage: isRecruitmentStage(raw.funnel_stage) ? raw.funnel_stage : "new",
+    finder_outcome: normalizeAttempts(raw).at(-1)?.outcome ?? null,
     stage_updated_at: iso(raw.stage_updated_at),
     stage_note: raw.stage_note ?? null,
     recontact_at: iso(raw.recontact_at),
@@ -84,6 +99,7 @@ function normalizeDetail(raw: RawCandidate): RecruitmentDetailData {
       ...(event.note ? { note: event.note } : {}),
       ...(event.recontact_at ? { recontact_at: iso(event.recontact_at) } : {}),
     })),
+    enrichment_attempts: normalizeAttempts(raw),
     candidate: raw.candidate ?? {},
     outreach: normalizeOutreach(raw.outreach),
   };
@@ -97,7 +113,7 @@ export const getRecruitmentList = cache(async (): Promise<RecruitmentListItem[]>
       current_affiliation: 1, geographic_area: 1, segment: 1, status: 1,
       priority: 1, score_total: 1, lead_completeness: 1, missing_fields: 1,
       email_origin: 1, funnel_stage: 1, stage_updated_at: 1, stage_note: 1,
-      recontact_at: 1, updated_at: 1,
+      recontact_at: 1, updated_at: 1, enrichment_attempts: 1,
     },
   }).sort({ updated_at: -1 }).toArray();
   return rows.map(normalizeList);

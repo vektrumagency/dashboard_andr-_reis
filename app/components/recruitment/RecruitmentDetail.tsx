@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { FormEvent, useState } from "react";
 import { useRecruitment } from "@/lib/recruitmentStore";
-import { RecruitmentDetailData, RecruitmentStageEvent, RECRUITMENT_STAGES, RECRUITMENT_STAGE_LABELS, recruitmentSegmentLabel } from "@/lib/recruitment";
+import { RecruitmentDetailData, RecruitmentStageEvent, RECRUITMENT_STAGES, RECRUITMENT_STAGE_LABELS, finderOutcomeLabel, recruitmentSegmentLabel } from "@/lib/recruitment";
 import { RECRUITMENT_OUTREACH_SUBJECT, buildRecruitmentOutreachEmail } from "@/lib/recruitmentOutreachEmail";
 import { OutreachSections } from "../OutreachSections";
 import { RecruitmentQuery, recruitmentIndexHref } from "@/lib/recruitmentQuery";
@@ -127,6 +127,15 @@ export function RecruitmentDetail({ candidate, query }: { candidate: Recruitment
         </div>)}</div> : <p>Sem evidência registada.</p>}
       </section>
 
+      {(candidate.enrichment_attempts.length > 0 || current.lead_completeness === "needs_enrichment") && <section className="rounded-card border border-line bg-surface-raised p-4 text-sm text-ink-muted md:col-span-2">
+        <h2 className="mb-3 text-sm font-semibold text-ink">Pesquisa de email ({candidate.enrichment_attempts.length})</h2>
+        {candidate.enrichment_attempts.length ? <ol className="space-y-3">{[...candidate.enrichment_attempts].reverse().map((attempt, index) => <li key={`${attempt.at}-${index}`} className="border-l-2 border-gold pl-3">
+          <p className="font-medium text-ink">{finderOutcomeLabel(attempt.outcome)} <span className="font-normal text-ink-faint">· {formatDateTime(attempt.at)}</span></p>
+          <p className="mt-1 text-xs text-ink-faint">{[attempt.source, attempt.cost_usd !== null ? `Custo: ${formatCost(attempt.cost_usd)}` : null].filter(Boolean).join(" · ")}</p>
+          {attempt.detail && <p className="mt-1 whitespace-pre-line">{attempt.detail}</p>}
+        </li>)}</ol> : <p>Ainda não foi feita nenhuma pesquisa automática de email.</p>}
+      </section>}
+
       <section className="rounded-card border border-line bg-surface-raised p-4 text-sm text-ink-muted md:col-span-2">
         <h2 className="mb-3 text-sm font-semibold text-ink">Histórico de etapas</h2>
         {history.length ? <ol className="space-y-3">{[...history].reverse().map((event, index) => <li key={`${event.changed_at}-${index}`} className="border-l-2 border-gold pl-3">
@@ -162,6 +171,10 @@ function safeUrl(value: string): boolean {
 
 function formatDate(value: string): string {
   return new Intl.DateTimeFormat("pt-PT", { day: "2-digit", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(value));
+}
+
+function formatCost(value: number): string {
+  return new Intl.NumberFormat("pt-PT", { style: "currency", currency: "USD" }).format(value);
 }
 
 function formatDateTime(value: string): string {

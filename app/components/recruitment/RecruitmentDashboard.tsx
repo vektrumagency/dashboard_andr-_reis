@@ -5,8 +5,8 @@ import { useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { LayoutGrid, List, Search } from "lucide-react";
 import { useRecruitment } from "@/lib/recruitmentStore";
-import { RecruitmentListItem, RECRUITMENT_STAGES, RECRUITMENT_STAGE_LABELS, recruitmentSegmentLabel, recruitmentTabFor } from "@/lib/recruitment";
-import { ALL_RECRUITMENT, RecruitmentQuery, applyRecruitmentQuery, parseRecruitmentQuery, recruitmentHref, recruitmentIndexHref } from "@/lib/recruitmentQuery";
+import { FINDER_OUTCOMES, RecruitmentListItem, RECRUITMENT_STAGES, RECRUITMENT_STAGE_LABELS, finderOutcomeLabel, recruitmentSegmentLabel, recruitmentTabFor } from "@/lib/recruitment";
+import { ALL_RECRUITMENT, NO_FINDER_ATTEMPT, RecruitmentQuery, applyRecruitmentQuery, defaultRecruitmentSort, parseRecruitmentQuery, recruitmentHref, recruitmentIndexHref } from "@/lib/recruitmentQuery";
 
 const TABS = [
   { value: "outreach", label: "Qualificados completos" },
@@ -20,6 +20,8 @@ export function RecruitmentDashboard() {
   const searchParams = useSearchParams();
   const query = useMemo(() => parseRecruitmentQuery(searchParams), [searchParams]);
   const visible = useMemo(() => applyRecruitmentQuery(candidates, query), [candidates, query]);
+  const isEnrichment = query.tab === "enrichment";
+  const columns = isEnrichment ? "grid-cols-[1.4fr_1.1fr_1fr_1fr_110px_70px_60px_1fr]" : "grid-cols-[1.5fr_1.2fr_1fr_75px_65px_1fr]";
   const segments = useMemo(() => [...new Set(candidates.filter((item) => recruitmentTabFor(item) === query.tab).map((item) => item.segment))].sort(), [candidates, query.tab]);
 
   function updateQuery(patch: Partial<RecruitmentQuery>) {
@@ -43,7 +45,7 @@ export function RecruitmentDashboard() {
 
     <div role="tablist" aria-label="Estado da pesquisa" className="flex flex-wrap gap-2 border-b border-line pb-3">
       {TABS.map((tab) => <button key={tab.value} type="button" role="tab" aria-selected={query.tab === tab.value}
-        onClick={() => updateQuery({ tab: tab.value, stage: ALL_RECRUITMENT, priority: ALL_RECRUITMENT, segment: ALL_RECRUITMENT })}
+        onClick={() => updateQuery({ tab: tab.value, stage: ALL_RECRUITMENT, priority: ALL_RECRUITMENT, segment: ALL_RECRUITMENT, finder: ALL_RECRUITMENT, notContacted: false, sort: defaultRecruitmentSort(tab.value) })}
         className={`rounded-tile px-3 py-2 text-sm transition-colors ${query.tab === tab.value ? "bg-surface-raised text-ink" : "text-ink-muted hover:bg-surface hover:text-ink"}`}>
         {tab.label} <span className="ml-1 font-mono text-xs text-ink-faint">{candidates.filter((item) => recruitmentTabFor(item) === tab.value).length}</span>
       </button>)}
@@ -62,44 +64,50 @@ export function RecruitmentDashboard() {
         options={segments.map((segment) => ({ value: segment, label: recruitmentSegmentLabel(segment) }))} />
       <Filter label="Prioridade" value={query.priority} onChange={(priority) => updateQuery({ priority: priority as RecruitmentQuery["priority"] })}
         options={(query.tab === "rejected" ? ["C", "Exclude"] : ["A", "B"]).map((priority) => ({ value: priority, label: priority }))} />
+      {query.tab !== "rejected" && <Filter label="Contacto" value={query.notContacted ? "not_contacted" : ALL_RECRUITMENT} onChange={(value) => updateQuery({ notContacted: value === "not_contacted" })}
+        options={[{ value: "not_contacted", label: "Ainda não contactado" }]} />}
+      {isEnrichment && <Filter label="Resultado do finder" value={query.finder} onChange={(finder) => updateQuery({ finder })}
+        options={[...FINDER_OUTCOMES.map((outcome) => ({ value: outcome, label: finderOutcomeLabel(outcome) })), { value: NO_FINDER_ATTEMPT, label: "Ainda não pesquisado" }]} />}
       <Filter label="Ordenar" value={query.sort} onChange={(sort) => updateQuery({ sort: sort as RecruitmentQuery["sort"] })}
-        options={[{ value: "score", label: "Score ↓" }, { value: "name", label: "Nome A–Z" }, { value: "updated", label: "Pesquisa recente" }, { value: "recontact", label: "Recontacto próximo" }]} />
+        options={[{ value: "score", label: "Score ↓" }, { value: "priority", label: "Prioridade A→B" }, { value: "name", label: "Nome A–Z" }, { value: "updated", label: "Pesquisa recente" }, { value: "recontact", label: "Recontacto próximo" }]} />
     </div>
 
     {query.view === "table" ? <div className="space-y-3">
       <div className="grid gap-3 md:hidden">
-        {visible.map((item) => <Link key={item.id} href={recruitmentHref(item.id, query)}
-          className="rounded-card border border-line bg-surface p-4 shadow-card transition-colors hover:border-line-strong hover:bg-surface-hover">
+        {visible.map((item) => <div key={item.id}
+          className="relative rounded-card border border-line bg-surface p-4 shadow-card transition-colors hover:border-line-strong hover:bg-surface-hover">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="truncate font-semibold text-ink">{item.full_name || "Nome por confirmar"}</p>
+              <Link href={recruitmentHref(item.id, query)} className="block truncate font-semibold text-ink after:absolute after:inset-0">{item.full_name || "Nome por confirmar"}</Link>
               <p className="mt-0.5 truncate text-xs text-ink-muted">{item.professional_role || item.current_affiliation || item.geographic_area || "Sem função indicada"}</p>
             </div>
             <span className="rounded-pill bg-gold-soft px-2.5 py-1 font-mono text-sm font-semibold text-gold">{item.score_total}</span>
           </div>
           <p className="mt-3 truncate text-sm text-ink-muted">{recruitmentSegmentLabel(item.segment)} · {contactSummary(item)}</p>
+          {isEnrichment && <div className="mt-3 flex flex-wrap items-center gap-2"><FinderBadge item={item} /><LinkedInLink item={item} /></div>}
           <div className="mt-3 flex items-center justify-between border-t border-line pt-3">
             <StageBadge item={item} />
             <span className="text-xs text-ink-faint">Prioridade {item.priority}</span>
           </div>
-        </Link>)}
+        </div>)}
         {visible.length === 0 && <EmptyState tab={query.tab} />}
       </div>
       <div className="hidden overflow-x-auto md:block">
-      <div className="min-w-[850px]">
-        <div className="grid grid-cols-[1.5fr_1.2fr_1fr_75px_65px_1fr] gap-3 px-4 py-2 text-xs font-medium uppercase tracking-wide text-ink-faint">
-          <span>Candidato</span><span>Segmento</span><span>Contacto</span><span>Prior.</span><span>Score</span><span>Etapa</span>
+      <div className={isEnrichment ? "min-w-[1100px]" : "min-w-[850px]"}>
+        <div className={`grid ${columns} gap-3 px-4 py-2 text-xs font-medium uppercase tracking-wide text-ink-faint`}>
+          <span>Candidato</span><span>Segmento</span><span>Contacto</span>{isEnrichment && <><span>Finder</span><span>LinkedIn</span></>}<span>Prior.</span><span>Score</span><span>Etapa</span>
         </div>
         <div className="flex flex-col gap-2">
-          {visible.map((item) => <Link key={item.id} href={recruitmentHref(item.id, query)}
-            className="grid grid-cols-[1.5fr_1.2fr_1fr_75px_65px_1fr] items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 text-sm text-ink hover:border-line-strong hover:bg-surface-hover">
-            <span className="min-w-0"><span className="block truncate font-medium">{item.full_name || "Nome por confirmar"}</span><span className="block truncate text-xs text-ink-faint">{item.professional_role || item.current_affiliation || item.geographic_area || "Sem função indicada"}</span></span>
+          {visible.map((item) => <div key={item.id}
+            className={`relative grid ${columns} items-center gap-3 rounded-card border border-line bg-surface px-4 py-3 text-sm text-ink hover:border-line-strong hover:bg-surface-hover`}>
+            <span className="min-w-0"><Link href={recruitmentHref(item.id, query)} className="block truncate font-medium after:absolute after:inset-0">{item.full_name || "Nome por confirmar"}</Link><span className="block truncate text-xs text-ink-faint">{item.professional_role || item.current_affiliation || item.geographic_area || "Sem função indicada"}</span></span>
             <span className="truncate text-ink-muted">{recruitmentSegmentLabel(item.segment)}</span>
             <span className="truncate text-ink-muted">{contactSummary(item)}</span>
+            {isEnrichment && <><FinderBadge item={item} /><LinkedInLink item={item} /></>}
             <span className="font-mono text-xs text-ink-muted">{item.priority}</span>
             <span className="font-mono font-semibold text-gold">{item.score_total}</span>
             <StageBadge item={item} />
-          </Link>)}
+          </div>)}
           {visible.length === 0 && <EmptyState tab={query.tab} />}
         </div>
       </div>
@@ -141,6 +149,21 @@ function formatDate(value: string): string {
 function StageBadge({ item }: { item: RecruitmentListItem }) {
   const tone = item.funnel_stage === "opted_out" ? "bg-negative-soft text-negative" : item.funnel_stage === "joined" ? "bg-positive-soft text-positive" : item.funnel_stage === "not_now" ? "bg-warning-soft text-warning" : "bg-surface-raised text-ink-muted";
   return <span className={`w-fit rounded-pill px-2 py-1 text-xs ${tone}`}>{RECRUITMENT_STAGE_LABELS[item.funnel_stage]}</span>;
+}
+
+function FinderBadge({ item }: { item: RecruitmentListItem }) {
+  if (!item.finder_outcome) return <span className="w-fit text-xs text-ink-faint">Por pesquisar</span>;
+  const tone = item.finder_outcome === "found" ? "bg-positive-soft text-positive" : item.finder_outcome === "risky" || item.finder_outcome === "invalid" ? "bg-warning-soft text-warning" : item.finder_outcome === "error" || item.finder_outcome === "profile_unreadable" ? "bg-negative-soft text-negative" : "bg-surface-raised text-ink-muted";
+  return <span className={`w-fit rounded-pill px-2 py-1 text-xs ${tone}`}>{finderOutcomeLabel(item.finder_outcome)}</span>;
+}
+
+function LinkedInLink({ item }: { item: RecruitmentListItem }) {
+  if (!item.linkedin_url || !safeUrl(item.linkedin_url) || item.funnel_stage === "opted_out") return <span className="text-xs text-ink-faint">Sem LinkedIn</span>;
+  return <a href={item.linkedin_url} target="_blank" rel="noopener noreferrer" className="relative z-10 w-fit text-xs text-accent hover:underline">Abrir perfil ↗</a>;
+}
+
+function safeUrl(value: string): boolean {
+  try { return ["http:", "https:"].includes(new URL(value).protocol); } catch { return false; }
 }
 
 function Filter({ label, value, options, onChange }: { label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void }) {
