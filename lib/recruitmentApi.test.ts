@@ -3,14 +3,16 @@ import { ObjectId } from "mongodb";
 
 const updateOne = vi.fn();
 const findOne = vi.fn();
+const toArray = vi.fn();
+const find = vi.fn((...args: [unknown, { projection: Record<string, number> }]) => ({ sort: () => ({ toArray, args }) }));
 vi.mock("./mongodb", () => ({
-  getRecruitmentDb: async () => ({ collection: () => ({ updateOne, findOne }) }),
+  getRecruitmentDb: async () => ({ collection: () => ({ updateOne, findOne, find }) }),
 }));
 
-import { getRecruitmentCandidate, updateRecruitmentStage } from "./recruitmentApi";
+import { getRecruitmentCandidate, getRecruitmentList, updateRecruitmentStage } from "./recruitmentApi";
 
 describe("recruitment stage persistence", () => {
-  beforeEach(() => { updateOne.mockReset(); findOne.mockReset(); });
+  beforeEach(() => { updateOne.mockReset(); findOne.mockReset(); toArray.mockReset(); find.mockClear(); });
 
   it("saves a recontact date and audit event without overwriting research fields", async () => {
     updateOne.mockResolvedValue({ matchedCount: 1 });
@@ -41,5 +43,34 @@ describe("recruitment stage persistence", () => {
   it("returns no outreach for a candidate without it", async () => {
     findOne.mockResolvedValue(base);
     expect((await getRecruitmentCandidate(new ObjectId().toString()))?.outreach).toBeUndefined();
+  });
+
+  const attempts = [
+    { at: new Date("2026-12-10T10:00:00Z"), source: "apify:finder", outcome: "no_email", cost_usd: 0.01 },
+    { at: new Date("2026-12-20T10:00:00Z"), source: "apify:finder", outcome: "risky", cost_usd: 0.01, detail: "Endereço arriscado" },
+  ];
+
+  it("exposes the finder attempts in order and the latest outcome", async () => {
+    findOne.mockResolvedValue({ ...base, enrichment_attempts: [attempts[1], attempts[0]] });
+    const result = await getRecruitmentCandidate(new ObjectId().toString());
+    expect(result?.finder_outcome).toBe("risky");
+    expect(result?.enrichment_attempts).toEqual([
+      { at: "2026-12-10T10:00:00.000Z", source: "apify:finder", outcome: "no_email", cost_usd: 0.01, detail: null },
+      { at: "2026-12-20T10:00:00.000Z", source: "apify:finder", outcome: "risky", cost_usd: 0.01, detail: "Endereço arriscado" },
+    ]);
+  });
+
+  it("has no finder outcome for candidates never searched, and skips malformed attempts", async () => {
+    findOne.mockResolvedValue({ ...base, enrichment_attempts: [{ outcome: "found" }, { at: "x" }] });
+    const result = await getRecruitmentCandidate(new ObjectId().toString());
+    expect(result?.finder_outcome).toBeNull();
+    expect(result?.enrichment_attempts).toEqual([]);
+  });
+
+  it("projects enrichment_attempts in the list and returns the latest outcome", async () => {
+    toArray.mockResolvedValue([{ ...base, enrichment_attempts: attempts }]);
+    const list = await getRecruitmentList();
+    expect(find.mock.calls[0][1].projection.enrichment_attempts).toBe(1);
+    expect(list[0].finder_outcome).toBe("risky");
   });
 });

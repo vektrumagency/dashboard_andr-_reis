@@ -33,6 +33,34 @@ export const RECRUITMENT_SEGMENT_LABELS: Record<string, string> = {
   entrepreneur_self_employed: "Empreendedor ou trabalhador independente",
 };
 
+export const FINDER_OUTCOMES = ["found", "no_email", "risky", "invalid", "profile_unreadable", "error"] as const;
+export type FinderOutcome = (typeof FINDER_OUTCOMES)[number];
+
+export const FINDER_OUTCOME_LABELS: Record<FinderOutcome, string> = {
+  found: "Email encontrado",
+  no_email: "Sem email",
+  risky: "Email arriscado",
+  invalid: "Email inválido",
+  profile_unreadable: "Perfil ilegível",
+  error: "Erro na pesquisa",
+};
+
+export function isFinderOutcome(value: unknown): value is FinderOutcome {
+  return typeof value === "string" && FINDER_OUTCOMES.includes(value as FinderOutcome);
+}
+
+export function finderOutcomeLabel(outcome: string): string {
+  return isFinderOutcome(outcome) ? FINDER_OUTCOME_LABELS[outcome] : outcome.replaceAll("_", " ");
+}
+
+export interface RecruitmentEnrichmentAttempt {
+  at: string;
+  source: string | null;
+  outcome: string;
+  cost_usd: number | null;
+  detail: string | null;
+}
+
 export function recruitmentSegmentLabel(segment: string): string {
   return RECRUITMENT_SEGMENT_LABELS[segment] ?? segment.replaceAll("_", " ");
 }
@@ -64,6 +92,7 @@ export interface RecruitmentListItem {
   missing_fields: string[];
   email_origin: "public_source" | "enrichment_provider" | null;
   funnel_stage: RecruitmentStage;
+  finder_outcome: string | null;
   stage_updated_at: string | null;
   stage_note: string | null;
   recontact_at: string | null;
@@ -89,6 +118,7 @@ export interface RecruitmentDetailData extends RecruitmentListItem {
   source_urls: string[];
   created_at: string;
   stage_history: RecruitmentStageEvent[];
+  enrichment_attempts: RecruitmentEnrichmentAttempt[];
   candidate: {
     professional_summary?: string;
     experience_summary?: string;
